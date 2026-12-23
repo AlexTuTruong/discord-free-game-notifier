@@ -28,7 +28,9 @@ def send_embed(article, *, ping=False):
         message["content"] = "@everyone\n# Free game alert!"
 
     try:
-        response = requests.post(webhook_url, json=message, timeout=15, allow_redirects=False)
+        response = requests.post(
+            webhook_url, params={"wait": "true"}, json=message, timeout=15, allow_redirects=False
+        )
     except requests.RequestException:
         # Requests exceptions may contain the secret webhook URL.
         raise RuntimeError("Could not connect to the Discord webhook") from None

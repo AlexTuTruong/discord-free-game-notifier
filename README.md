@@ -1,17 +1,18 @@
 # Discord Free Game Notifier
 
-This script checks the [GG.deals freebies RSS feed](https://gg.deals/news/freebies/feed/) for articles published today in UTC, including demos and giveaways. It posts one Discord embed per article and includes an `@everyone` alert with the first one.
+This script checks the [GG.deals freebies RSS feed](https://gg.deals/news/freebies/feed/) for new articles, including demos and giveaways. It posts one Discord embed per article and includes an `@everyone` alert with the first one.
 
 ## Setup
 
-From the repository root, install the dependencies and preview today's articles without contacting Discord.
+From the repository root, install the dependencies and preview pending notifications without contacting Discord.
 
 ```sh
-python3 -m pip install -r src/requirements.txt
-python3 src/main.py --dry-run
+python3 -m venv .venv
+.venv/bin/python -m pip install -r src/requirements.txt
+.venv/bin/python src/main.py --dry-run
 ```
 
-The preview shows the feed size and latest publication time even when no articles match today. Fetch, parsing and webhook errors result in a nonzero exit status.
+A dry run leaves notification history unchanged. Fetch, parsing and webhook errors result in a nonzero exit status.
 
 Create a [Discord webhook](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks) for your channel. If you don't already have a configuration file, copy the template.
 
@@ -22,25 +23,29 @@ cp -n src/utils/.env.example src/utils/.env
 Set `WEBHOOK_URL` in `src/utils/.env` or export it in the environment. Keep this URL private. To send the alerts, run
 
 ```sh
-python3 src/main.py
+.venv/bin/python src/main.py
 ```
 
 ## Scheduling
 
-Run once per day near midnight UTC. This example uses a cron daemon configured for UTC and runs at 23:30. Adjust the time for your scheduler's timezone and use absolute paths to your Python interpreter and script.
+Use `crontab -e` to replace the old daily job with an hourly check. Use absolute paths for your installation. No timezone adjustments are needed.
 
 ```cron
-30 23 * * * /path/to/python3 /path/to/free-game-bot/src/main.py
+0 * * * * /home/atutru/discord-free-game-notifier/.venv/bin/python /home/atutru/discord-free-game-notifier/src/main.py
 ```
 
-Articles published between the run and midnight UTC will be missed. Duplicate links are skipped within a run. Running twice on the same UTC day will resend alerts, including any already delivered before a failure.
+## Notification history
+
+The first live run considers the previous 24 hours. If you used the daily version, preview first because it kept no history and recent alerts may repeat once. The bot saves this initial cutoff and confirmed article URLs in `notifications.sqlite3` in the repository root. Keep this file across deployments and give the cron user write access to the directory.
+
+Later runs check all unsent articles since that fixed cutoff, even after downtime, while they remain in the RSS feed. A webhook failure stops the run. The next run retries unconfirmed articles and skips confirmed ones. If Discord accepts a message but the response or local database write fails, the bot may send it again.
 
 ## Tests
 
 Run the offline tests from the repository root.
 
 ```sh
-PYTHONPATH=src python3 -m unittest discover -s tests
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests
 ```
 
 ![Discord alert screenshot](https://github.com/user-attachments/assets/a51fb877-c554-4596-a3b5-8103146fce10)
